@@ -1,0 +1,22 @@
+- generic [ref=f3e3]:
+  - img "성경책 배경" [ref=f3e5]
+  - main [ref=f3e7]:
+    - generic [ref=f3e146]:
+      - generic [ref=f3e147]:
+        - generic [ref=f3e148]:
+          - heading "성경 공부 도우미" [level=1] [ref=f3e149]
+          - heading "4 단계 방법" [level=2] [ref=f3e150]
+          - paragraph [ref=f3e151]: 학습 세션을 시작하려면 로그인하세요.
+        - generic [ref=f3e192]:
+          - paragraph [ref=f3e193]: 가입한 이메일을 입력하면 비밀번호 재설정 링크를 보내드립니다.
+          - textbox "you@example.com" [ref=f3e194]
+          - button "재설정 이메일 보내기" [ref=f3e195] [cursor=pointer]
+          - button "로그인으로 돌아가기" [ref=f3e196] [cursor=pointer]
+        - paragraph [ref=f3e171]:
+          - text: 계정이 없으신가요?
+          - button "가입하기" [ref=f3e172] [cursor=pointer]
+        - generic [ref=f3e174]:
+          - generic [ref=f3e175]: 체계적 학습
+          - generic [ref=f3e179]: 소그룹 활동
+          - generic [ref=f3e186]: 영적 성장
+      - paragraph [ref=f3e191]: 하나님의 말씀과 함께하는 여정을 시작하세요

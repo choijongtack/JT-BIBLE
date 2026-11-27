@@ -1,0 +1,130 @@
+- generic [ref=f3e3]:
+  - img "성경책 배경" [ref=f3e5]
+  - main [ref=f3e7]:
+    - generic [ref=f3e8]:
+      - generic [ref=f3e9]:
+        - paragraph
+      - generic [ref=f3e12]:
+        - button "기독교 강요" [ref=f3e14] [cursor=pointer]
+        - generic [ref=f3e15]:
+          - heading "성경 공부 도우미" [level=1] [ref=f3e16]
+          - paragraph [ref=f3e17]: 4단계 학습 방법
+        - generic [ref=f3e18]:
+          - button "회원 탈퇴" [ref=f3e19] [cursor=pointer]
+          - button "로그아웃" [ref=f3e20] [cursor=pointer]
+      - paragraph [ref=f3e21]: 공부할 성경을 선택하고 학습 모드를 정해 주세요.
+      - generic [ref=f3e22]:
+        - heading "전체 학습 진행률 (완료한 구절 기준)" [level=3] [ref=f3e23]
+        - generic [ref=f3e24]:
+          - generic [ref=f3e26]:
+            - generic [ref=f3e27]: 성경 전체
+            - generic [ref=f3e28]: 0 / 31,100 절 (0.0%)
+          - generic [ref=f3e31]:
+            - generic [ref=f3e32]: 구약
+            - generic [ref=f3e33]: 0 / 23,143 절 (0.0%)
+          - generic [ref=f3e36]:
+            - generic [ref=f3e37]: 신약
+            - generic [ref=f3e38]: 0 / 7,957 절 (0.0%)
+      - generic [ref=f3e40]:
+        - generic [ref=f3e41]:
+          - heading "구약 (39권)" [level=3] [ref=f3e42]
+          - generic [ref=f3e43]:
+            - button "창세기" [ref=f3e44] [cursor=pointer]
+            - button "출애굽기" [ref=f3e45] [cursor=pointer]
+            - button "레위기" [ref=f3e46] [cursor=pointer]
+            - button "민수기" [ref=f3e47] [cursor=pointer]
+            - button "신명기" [ref=f3e48] [cursor=pointer]
+            - button "여호수아" [ref=f3e49] [cursor=pointer]
+            - button "사사기" [ref=f3e50] [cursor=pointer]
+            - button "룻기" [ref=f3e51] [cursor=pointer]
+            - button "사무엘상" [ref=f3e52] [cursor=pointer]
+            - button "사무엘하" [ref=f3e53] [cursor=pointer]
+            - button "열왕기상" [ref=f3e54] [cursor=pointer]
+            - button "열왕기하" [ref=f3e55] [cursor=pointer]
+            - button "역대상" [ref=f3e56] [cursor=pointer]
+            - button "역대하" [ref=f3e57] [cursor=pointer]
+            - button "에스라" [ref=f3e58] [cursor=pointer]
+            - button "느헤미야" [ref=f3e59] [cursor=pointer]
+            - button "에스더" [ref=f3e60] [cursor=pointer]
+            - button "욥기" [ref=f3e61] [cursor=pointer]
+            - button "시편" [ref=f3e62] [cursor=pointer]
+            - button "잠언" [ref=f3e63] [cursor=pointer]
+            - button "전도서" [ref=f3e64] [cursor=pointer]
+            - button "아가" [ref=f3e65] [cursor=pointer]
+            - button "이사야" [ref=f3e66] [cursor=pointer]
+            - button "예레미야" [ref=f3e67] [cursor=pointer]
+            - button "예레미야애가" [ref=f3e68] [cursor=pointer]
+            - button "에스겔" [ref=f3e69] [cursor=pointer]
+            - button "다니엘" [ref=f3e70] [cursor=pointer]
+            - button "호세아" [ref=f3e71] [cursor=pointer]
+            - button "요엘" [ref=f3e72] [cursor=pointer]
+            - button "아모스" [ref=f3e73] [cursor=pointer]
+            - button "오바댜" [ref=f3e74] [cursor=pointer]
+            - button "요나" [ref=f3e75] [cursor=pointer]
+            - button "미가" [ref=f3e76] [cursor=pointer]
+            - button "나훔" [ref=f3e77] [cursor=pointer]
+            - button "하박국" [ref=f3e78] [cursor=pointer]
+            - button "스바냐" [ref=f3e79] [cursor=pointer]
+            - button "학개" [ref=f3e80] [cursor=pointer]
+            - button "스가랴" [ref=f3e81] [cursor=pointer]
+            - button "말라기" [ref=f3e82] [cursor=pointer]
+        - generic [ref=f3e83]:
+          - heading "신약 (27권)" [level=3] [ref=f3e84]
+          - generic [ref=f3e85]:
+            - button "마태복음" [ref=f3e86] [cursor=pointer]
+            - button "마가복음" [ref=f3e87] [cursor=pointer]
+            - button "누가복음" [ref=f3e88] [cursor=pointer]
+            - button "요한복음" [ref=f3e89] [cursor=pointer]
+            - button "사도행전" [ref=f3e90] [cursor=pointer]
+            - button "로마서" [ref=f3e91] [cursor=pointer]
+            - button "고린도전서" [ref=f3e92] [cursor=pointer]
+            - button "고린도후서" [ref=f3e93] [cursor=pointer]
+            - button "갈라디아서" [ref=f3e94] [cursor=pointer]
+            - button "에베소서" [ref=f3e95] [cursor=pointer]
+            - button "빌립보서" [ref=f3e96] [cursor=pointer]
+            - button "골로새서" [ref=f3e97] [cursor=pointer]
+            - button "데살로니가전서" [ref=f3e98] [cursor=pointer]
+            - button "데살로니가후서" [ref=f3e99] [cursor=pointer]
+            - button "디모데전서" [ref=f3e100] [cursor=pointer]
+            - button "디모데후서" [ref=f3e101] [cursor=pointer]
+            - button "디도서" [ref=f3e102] [cursor=pointer]
+            - button "빌레몬서" [ref=f3e103] [cursor=pointer]
+            - button "히브리서" [ref=f3e104] [cursor=pointer]
+            - button "야고보서" [ref=f3e105] [cursor=pointer]
+            - button "베드로전서" [ref=f3e106] [cursor=pointer]
+            - button "베드로후서" [ref=f3e107] [cursor=pointer]
+            - button "요한일서" [ref=f3e108] [cursor=pointer]
+            - button "요한이서" [ref=f3e109] [cursor=pointer]
+            - button "요한삼서" [ref=f3e110] [cursor=pointer]
+            - button "유다서" [ref=f3e111] [cursor=pointer]
+            - button "요한계시록" [ref=f3e112] [cursor=pointer]
+      - generic [ref=f3e114]:
+        - generic [ref=f3e115]:
+          - heading "AI 모델 선택" [level=4] [ref=f3e116]
+          - generic [ref=f3e117]:
+            - button "Gemini" [ref=f3e118] [cursor=pointer]
+            - button "Perplexity Sonar" [ref=f3e119] [cursor=pointer]
+            - button "ChatGPT 4o-mini" [ref=f3e120] [cursor=pointer]
+        - generic [ref=f3e122]:
+          - heading "Gemini 모델 선택" [level=5] [ref=f3e123]
+          - generic [ref=f3e124]:
+            - text: "모델 선택:"
+            - combobox [ref=f3e125]:
+              - option "Gemini 3.7 Flash" [selected]
+              - option "Gemini 3.6 Flash"
+              - option "Gemini 3.5 Flash"
+              - option "Gemini 3.5 Flash-Lite"
+              - option "Gemini 3.1 Flash-Lite"
+              - option "Gemini 3.1 Pro Preview"
+              - option "Gemini 3 Flash Preview"
+              - option "Gemini 2.5 Pro"
+              - option "Gemini 2.5 Flash"
+              - option "Gemini 2.5 Flash-Lite"
+          - paragraph [ref=f3e126]: 기본 추천은 Gemini 3.7 Flash입니다.
+        - generic [ref=f3e127]:
+          - paragraph [ref=f3e128]: 원하는 구절 직접 선택 (선택)
+          - button "구절 선택 메뉴 열기" [ref=f3e130] [cursor=pointer]
+          - paragraph [ref=f3e131]: 직접 선택하면 책 선택보다 우선 적용됩니다.
+        - generic [ref=f3e133]:
+          - button "일반 학습" [disabled] [ref=f3e135]
+          - button "심화 학습" [disabled] [ref=f3e141]
