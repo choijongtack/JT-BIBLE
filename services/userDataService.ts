@@ -91,7 +91,7 @@ export const completeStudySession = async (params: {
   bookProgress: BookProgress;
   topic: string;
   mode: 'general' | 'advanced';
-  aiModel: 'gemini' | 'perplexity' | 'chatgpt';
+  aiModel: 'gemini' | 'chatgpt';
   currentStep: LearningStep;
   passage: CompletedPassage;
 }): Promise<{ error: string | null }> => {

@@ -9,7 +9,6 @@ interface ResumeSessionPromptProps {
 
 const AI_MODEL_NAMES: Record<AiModel, string> = {
     gemini: 'Gemini',
-    perplexity: 'Perplexity',
     chatgpt: 'ChatGPT',
 };
 

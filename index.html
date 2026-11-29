@@ -11,8 +11,15 @@
   <body>
     <div id="root"></div>
     <script type="module" src="./index.tsx"></script>
-    <script>
+    <script type="module">
       if ('serviceWorker' in navigator) {
+        if (import.meta.env.DEV) {
+          const scope = new URL('./', location.href).href;
+          navigator.serviceWorker.getRegistrations().then(registrations => {
+            registrations.filter(registration => registration.scope === scope).forEach(registration => registration.unregister());
+          });
+          caches.keys().then(names => Promise.all(names.filter(name => name.startsWith('jt-bible-cache-') || name.startsWith('bible-study-cache-')).map(name => caches.delete(name))));
+        } else {
         window.addEventListener('load', () => {
           const baseUrl = './';
           navigator.serviceWorker.register(`${baseUrl}service-worker.js`, { scope: baseUrl }).then(registration => {
@@ -21,6 +28,7 @@
             console.log('ServiceWorker registration failed: ', err);
           });
         });
+        }
       }
     </script>
   </body>

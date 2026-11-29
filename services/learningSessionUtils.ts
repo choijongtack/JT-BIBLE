@@ -19,9 +19,12 @@ const splitKoreanParticle = (word: string): { answer: string; particle: string }
   const punctuationMatch = word.match(/[.,;?!:'"()\[\]{}?-]+$/);
   const punctuation = punctuationMatch?.[0] || '';
   const core = punctuation ? word.slice(0, -punctuation.length) : word;
+  if (PRIORITY_KEYWORDS.includes(core)) return { answer: core, particle: punctuation };
   const suffix = KOREAN_PARTICLE_SUFFIXES.find(candidate => core.endsWith(candidate));
   if (!suffix || core.length - suffix.length < 2) return { answer: core, particle: punctuation };
-  return { answer: core.slice(0, -suffix.length), particle: suffix + punctuation };
+  const stem = core.slice(0, -suffix.length);
+  if (!PRIORITY_KEYWORDS.includes(stem)) return { answer: core, particle: punctuation };
+  return { answer: stem, particle: suffix + punctuation };
 };
 
 const KOREAN_STOP_WORDS: string[] = [
@@ -74,10 +77,7 @@ const isStopWord = (word: string) => KOREAN_STOP_WORDS.includes(word);
 const isLikelyNoun = (cleanWord: string): boolean => {
   if (!cleanWord) return false;
   if (cleanWord.length < 2) return false;
-  if (!/[?-?]/.test(cleanWord)) {
-    if (/^\d+$/.test(cleanWord)) return false;
-    if (!/^\d+[?-?]/.test(cleanWord)) return false;
-  }
+  if (!/[가-힣]/.test(cleanWord)) return false;
   if (isStopWord(cleanWord)) return false;
   if (KOREAN_VERB_ENDINGS.some(ending => cleanWord.endsWith(ending))) {
     return false;
@@ -146,7 +146,7 @@ export const createFallbackQuiz = (topic: string, bibleVerse: string | null): Qu
 
     const candidates = originalWords.map((word, wordIndex) => {
         const clean = stripPunctuation(word);
-        const split = splitKoreanParticle(clean);
+        const split = splitKoreanParticle(word);
         return {
             original: word,
             clean,
@@ -158,15 +158,10 @@ export const createFallbackQuiz = (topic: string, bibleVerse: string | null): Qu
     });
 
     // 2. Filter for eligible words based on heuristics favoring nouns and key terms.
-    let eligibleWords = candidates.filter(({ clean }) => isLikelyNoun(clean));
-
-    // If heuristics filter out everything, revert to a simpler logic (any non-stop word > 2 chars).
-    if (eligibleWords.length === 0) {
-        eligibleWords = candidates.filter(({ clean }) =>
-            clean.length >= 2 && !/^\d+$/.test(clean) && !isStopWord(clean)
-        );
-        if (eligibleWords.length === 0) continue;
-    }
+    const eligibleWords = candidates.filter(({ answer }) =>
+      PRIORITY_KEYWORDS.includes(answer) && isLikelyNoun(answer)
+    );
+    if (eligibleWords.length === 0) continue;
 
     // 3. Sort candidates by score (length + priority keyword bonus).
     eligibleWords.sort((a, b) => b.score - a.score);
@@ -260,7 +255,7 @@ export const isValidQuiz = (quiz: unknown, sourceText: string | null, topic?: st
         if (!normalizedSource.includes(normalizedAnswer)) return false;
 
         // Do not accept a noun with a Korean case/topic particle attached.
-        if (/(은|는|이|가|을|를|에|에게|에서|으로|로|와|과|의|도|만)$/.test(answer.trim())) return false;
+        if (!PRIORITY_KEYWORDS.includes(answer.trim()) && KOREAN_PARTICLE_SUFFIXES.some(suffix => answer.trim().endsWith(suffix))) return false;
 
         // Replacing the single blank with its answer must reproduce text from the source.
         const reconstructed = (parts as string[]).map(part => part === '___' ? answer : part).join('');

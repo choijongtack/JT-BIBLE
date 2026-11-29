@@ -1,9 +1,9 @@
 import type { ChatMessage } from '../types';
-import { supabase } from './supabaseClient';
+import { supabase, supabaseUrl } from './supabaseClient';
 import { buildSystemInstruction } from './instructionTemplate';
 import { BIBLE_METADATA } from './bibleData';
 
-const PROXY_FUNCTION_NAME = 'gemini-proxy';
+const PROXY_URL = `${supabaseUrl}/functions/v1/gemini-proxy`;
 const PREFERRED_GEMINI_MODEL_KEY = 'jt-bible-gemini-model';
 
 export const GEMINI_ALLOWED_MODELS = [
@@ -58,6 +58,15 @@ const getModelCandidateList = (preferred: string) => {
     return Array.from(new Set(candidates.filter((item): item is GeminiModel => Boolean(item) && isAllowedGeminiModel(item))));
 };
 
+const getAuthHeaders = async (): Promise<HeadersInit> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error('User not authenticated.');
+    return {
+        'Authorization': `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+    };
+};
+
 /**
  * Calls the Supabase Edge Function which securely proxies the request to the Gemini API.
  * @param payload The request body to be sent to the Gemini API.
@@ -66,17 +75,33 @@ const getModelCandidateList = (preferred: string) => {
 const callGeminiProxy = async (payload: object): Promise<string> => {
     let lastError: Error | null = null;
     for (const model of getModelCandidateList(getGeminiModel())) {
-        const { data, error } = await supabase.functions.invoke(PROXY_FUNCTION_NAME, {
-            body: { payload, model },
-        });
-
-        if (error) {
-            console.error("Supabase function invocation error:", error);
-            throw new Error(`프록시 함수 호출에 실패했습니다: ${error.message}`);
+        let response: Response;
+        try {
+            const headers = await getAuthHeaders();
+            response = await fetch(`${PROXY_URL}/gemini-completion`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ payload, model }),
+            });
+        } catch (e) {
+            if (e instanceof TypeError && e.message.includes('Failed to fetch')) {
+                throw new Error('네트워크 오류: Gemini 서비스에 연결할 수 없습니다. 인터넷 연결 상태를 확인하거나, 잠시 후 다시 시도해 주세요.');
+            }
+            throw e;
         }
 
-        if (data.error) {
-            const originalMessage = data.error.message || 'Gemini API 오류가 발생했습니다.';
+        let data: any = null;
+        try {
+            data = await response.json();
+        } catch {
+            const errorText = await response.text();
+            throw new Error(`Gemini 프록시 오류: ${response.status} ${response.statusText}. 세부 정보: ${errorText.substring(0, 200)}`);
+        }
+
+        if (!response.ok || data?.error) {
+            const originalMessage = typeof data?.error === 'string'
+                ? data.error
+                : data?.error?.message || 'Gemini 프록시에서 응답을 가져오는 데 실패했습니다.';
             const lowerMessage = originalMessage.toLowerCase();
             const modelFailure = lowerMessage.includes('model') && (
                 lowerMessage.includes('not found') ||
@@ -85,18 +110,27 @@ const callGeminiProxy = async (payload: object): Promise<string> => {
                 lowerMessage.includes('invalid') ||
                 lowerMessage.includes('deprecated')
             );
-            lastError = new Error(`Gemini API 오류: ${originalMessage}`);
             if (modelFailure) {
+                lastError = new Error(`Gemini API 오류: ${originalMessage}`);
                 console.warn(`Gemini 모델 '${model}'에서 실패했습니다. 다음 후보 모델을 시도합니다.`, originalMessage);
                 continue;
             }
-            console.error("Gemini API Error:", data.error);
-            throw lastError;
+            if (response.status === 401 || response.status === 403) {
+                throw new Error('Gemini 인증 또는 접근 권한 오류입니다. 로그인과 저장된 Gemini API 키를 확인해 주세요.');
+            }
+            if (response.status === 429) {
+                throw new Error('Gemini 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.');
+            }
+            if (response.status >= 500) {
+                throw new Error('Gemini 서버가 일시적으로 응답하지 않습니다. 잠시 후 다시 시도해 주세요.');
+            }
+            console.error("Gemini API Error:", data?.error ?? originalMessage);
+            throw new Error(originalMessage);
         }
 
-        if (!data.candidates || !data.candidates[0]?.content?.parts?.[0]?.text) {
+        if (!data?.candidates || !data.candidates[0]?.content?.parts?.[0]?.text) {
             console.error("Invalid response structure from Gemini API:", data);
-            if (data.promptFeedback?.blockReason) {
+            if (data?.promptFeedback?.blockReason) {
                  throw new Error(`요청이 Gemini의 안전 설정에 의해 차단되었습니다. 이유: ${data.promptFeedback.blockReason}`);
             }
             throw new Error('Gemini API로부터 유효한 텍스트 응답을 받지 못했습니다.');
@@ -106,6 +140,69 @@ const callGeminiProxy = async (payload: object): Promise<string> => {
     }
 
     throw lastError || new Error('Gemini 모델 요청에 실패했습니다. 모델 설정을 확인해주세요.');
+};
+
+export const saveGeminiApiKey = async (apiKey: string): Promise<void> => {
+    if (!apiKey || typeof apiKey !== 'string') {
+        throw new Error('유효한 API 키를 입력해야 합니다.');
+    }
+
+    let response: Response;
+    try {
+        const headers = await getAuthHeaders();
+        response = await fetch(`${PROXY_URL}/save-gemini-key`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ apiKey: apiKey.trim() }),
+        });
+    } catch (e) {
+        if (e instanceof TypeError && e.message.includes('Failed to fetch')) {
+            throw new Error('네트워크 오류: API 키 저장 서버에 연결할 수 없습니다. 인터넷 연결 상태를 확인하거나, 잠시 후 다시 시도해 주세요.');
+        }
+        throw e;
+    }
+
+    if (!response.ok) {
+        let errorData;
+        try {
+            errorData = await response.json();
+        } catch {
+            const errorText = await response.text();
+            throw new Error(`API 키 저장에 실패했습니다. 서버 응답: ${response.status} ${response.statusText}. 세부 정보: ${errorText.substring(0, 100)}`);
+        }
+        throw new Error(errorData.error?.message || 'API 키를 저장하는 데 실패했습니다.');
+    }
+};
+
+export const deleteGeminiApiKey = async (): Promise<void> => {
+    let response: Response;
+    try {
+        const headers = await getAuthHeaders();
+        response = await fetch(`${PROXY_URL}/delete-gemini-key`, { method: 'POST', headers });
+    } catch (e) {
+        if (e instanceof TypeError && e.message.includes('Failed to fetch')) {
+            throw new Error('네트워크 오류: API 키 삭제 서버에 연결할 수 없습니다. 인터넷 연결 상태를 확인하거나, 잠시 후 다시 시도해 주세요.');
+        }
+        throw e;
+    }
+
+    if (!response.ok) {
+        let errorData: { error?: { message?: string } } | null = null;
+        try {
+            errorData = await response.json();
+        } catch {
+            const errorText = await response.text();
+            throw new Error(`Gemini API 키 삭제에 실패했습니다. 서버 응답: ${response.status} ${response.statusText}. 세부 정보: ${errorText.substring(0, 100)}`);
+        }
+        throw new Error(errorData?.error?.message || 'Gemini API 키 삭제에 실패했습니다.');
+    }
+};
+
+export const translateTextWithGemini = async (prompt: string): Promise<string> => {
+    const text = await callGeminiProxy({
+        contents: [{ parts: [{ text: prompt }] }],
+    });
+    return text.trim();
 };
 
 const toGeminiHistory = (history: ChatMessage[]) => {

@@ -107,8 +107,18 @@ const callChatGptCompletion = async (payload: Record<string, unknown>): Promise<
 
         if (!response.ok || data.error) {
             const originalMessage = data.error?.message || 'ChatGPT 프록시에서 응답을 가져오는 데 실패했습니다.';
-            if (originalMessage.toLowerCase().includes('model') && (originalMessage.toLowerCase().includes('not found') || originalMessage.toLowerCase().includes('does not exist') || originalMessage.toLowerCase().includes('unavailable') || originalMessage.toLowerCase().includes('invalid'))) {
+            const lowerMessage = originalMessage.toLowerCase();
+            if (lowerMessage.includes('model') && (lowerMessage.includes('not found') || lowerMessage.includes('does not exist') || lowerMessage.includes('unavailable') || lowerMessage.includes('invalid') || lowerMessage.includes('deprecated'))) {
                 throw new Error(`model-failure:${originalMessage}`);
+            }
+            if (response.status === 401 || response.status === 403) {
+                throw new Error('ChatGPT 인증 또는 접근 권한 오류입니다. 로그인과 저장된 OpenAI API 키를 확인해 주세요.');
+            }
+            if (response.status === 429) {
+                throw new Error('ChatGPT 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.');
+            }
+            if (response.status >= 500) {
+                throw new Error('ChatGPT 서버가 일시적으로 응답하지 않습니다. 잠시 후 다시 시도해 주세요.');
             }
             throw new Error(originalMessage);
         }
@@ -173,9 +183,27 @@ export const saveChatGptApiKey = async (apiKey: string): Promise<void> => {
 
 
 export const deleteChatGptApiKey = async (): Promise<void> => {
-    const headers = await getAuthHeaders();
-    const response = await fetch(`${PROXY_URL}/delete-chatgpt-key`, { method: 'POST', headers });
-    if (!response.ok) throw new Error('ChatGPT API 키 삭제에 실패했습니다.');
+    let response: Response;
+    try {
+        const headers = await getAuthHeaders();
+        response = await fetch(`${PROXY_URL}/delete-chatgpt-key`, { method: 'POST', headers });
+    } catch (e) {
+        if (e instanceof TypeError && e.message.includes('Failed to fetch')) {
+            throw new Error('네트워크 오류: API 키 삭제 서버에 연결할 수 없습니다. 인터넷 연결 상태를 확인하거나, 잠시 후 다시 시도해 주세요.');
+        }
+        throw e;
+    }
+
+    if (!response.ok) {
+        let errorData: { error?: { message?: string } } | null = null;
+        try {
+            errorData = await response.json();
+        } catch {
+            const errorText = await response.text();
+            throw new Error(`ChatGPT API 키 삭제에 실패했습니다. 서버 응답: ${response.status} ${response.statusText}. 세부 정보: ${errorText.substring(0, 100)}`);
+        }
+        throw new Error(errorData?.error?.message || 'ChatGPT API 키 삭제에 실패했습니다.');
+    }
 };
 
 export const getStudyTopicForBook = async (book: string): Promise<string> => {
@@ -316,4 +344,15 @@ export const getCalvinInterpretationFromChatGpt = async (
         throw new Error('ChatGPT interpretation response was empty.');
     }
     return content;
+};
+
+export const translateTextWithChatGpt = async (prompt: string): Promise<string> => {
+    const data = await callChatGptCompletion({
+        model: getChatGptModel(),
+        messages: [
+            { role: 'system', content: 'You are a helpful translator.' },
+            { role: 'user', content: prompt },
+        ],
+    });
+    return getChatCompletionText(data);
 };

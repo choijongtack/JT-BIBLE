@@ -5,8 +5,7 @@ import { IconCheck, IconLoader, NEW_TESTAMENT_BOOKS, OLD_TESTAMENT_BOOKS } from 
 import { calculateVerseProgressForList, BIBLE_METADATA } from '../services/bibleData';
 import { parseReference } from '../services/bibleUtils';
 import { saveChatGptApiKey, deleteChatGptApiKey, getChatGptModel, setPreferredChatGptModel, CHATGPT_ALLOWED_MODELS } from '../services/chatgptService';
-import { GEMINI_ALLOWED_MODELS, getGeminiModel, setPreferredGeminiModel } from '../services/geminiService';
-import { savePerplexityApiKey, deletePerplexityApiKey } from '../services/perplexityService';
+import { GEMINI_ALLOWED_MODELS, getGeminiModel, setPreferredGeminiModel, saveGeminiApiKey, deleteGeminiApiKey } from '../services/geminiService';
 import CalvinChatModal from './CalvinChatModal';
 import DirectVersePickerModal from './DirectVersePickerModal';
 
@@ -21,10 +20,10 @@ interface WelcomeScreenProps {
   completedPassages: CompletedPassage[] | null;
   onLogout: () => void;
   onDelete: () => void;
+  onGeminiKeySaved: () => void;
   onGptKeySaved: () => void;
-  onPerplexityKeySaved: () => void;
+  onGeminiKeyDeleted: () => void;
   onGptKeyDeleted: () => void;
-  onPerplexityKeyDeleted: () => void;
 }
 
 const IconQuestionMark: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
@@ -61,10 +60,10 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   completedPassages,
   onLogout,
   onDelete,
+  onGeminiKeySaved,
   onGptKeySaved,
-  onPerplexityKeySaved,
+  onGeminiKeyDeleted,
   onGptKeyDeleted,
-  onPerplexityKeyDeleted,
 }) => {
   const isLoading = status === 'loading' || isActionLoading;
   const [selectedBook, setSelectedBook] = useState<string | null>(null);
@@ -77,9 +76,9 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   const [selectedGeminiModel, setSelectedGeminiModel] = useState<string>(getGeminiModel());
   const [selectedChatGptModel, setSelectedChatGptModel] = useState<string>(getChatGptModel());
 
-  const [perplexityApiKey, setPerplexityApiKey] = useState('');
-  const [perplexityKeyStatus, setPerplexityKeyStatus] = useState<ApiKeyStatus>('unsaved');
-  const [perplexityKeyError, setPerplexityKeyError] = useState<string | null>(null);
+  const [geminiApiKey, setGeminiApiKey] = useState('');
+  const [geminiKeyStatus, setGeminiKeyStatus] = useState<ApiKeyStatus>('unsaved');
+  const [geminiKeyError, setGeminiKeyError] = useState<string | null>(null);
 
   const [chatGptApiKey, setChatGptApiKey] = useState('');
   const [chatGptKeyStatus, setChatGptKeyStatus] = useState<ApiKeyStatus>('unsaved');
@@ -91,18 +90,18 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   const advancedInfoRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (profile?.gemini_api_key) {
+      setGeminiKeyStatus('saved');
+    } else {
+      setGeminiKeyStatus('unsaved');
+      setGeminiApiKey('');
+    }
+
     if (profile?.chatgpt_api_key) {
       setChatGptKeyStatus('saved');
     } else {
       setChatGptKeyStatus('unsaved');
       setChatGptApiKey('');
-    }
-
-    if (profile?.perplexity_api_key) {
-      setPerplexityKeyStatus('saved');
-    } else {
-      setPerplexityKeyStatus('unsaved');
-      setPerplexityApiKey('');
     }
     setSelectedChatGptModel(getChatGptModel());
     setSelectedGeminiModel(getGeminiModel());
@@ -117,16 +116,17 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleSavePerplexityKey = async () => {
-    setPerplexityKeyStatus('saving');
-    setPerplexityKeyError(null);
+  const handleSaveGeminiKey = async () => {
+    setGeminiKeyStatus('saving');
+    setGeminiKeyError(null);
     try {
-      await savePerplexityApiKey(perplexityApiKey.trim());
-      setPerplexityKeyStatus('saved');
-      onPerplexityKeySaved();
+      await saveGeminiApiKey(geminiApiKey.trim());
+      setGeminiApiKey('');
+      setGeminiKeyStatus('saved');
+      onGeminiKeySaved();
     } catch (e) {
-      setPerplexityKeyStatus('error');
-      setPerplexityKeyError(e instanceof Error ? e.message : '알 수 없는 오류가 발생했습니다.');
+      setGeminiKeyStatus('error');
+      setGeminiKeyError(e instanceof Error ? e.message : '알 수 없는 오류가 발생했습니다.');
     }
   };
 
@@ -135,6 +135,7 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     setChatGptKeyError(null);
     try {
       await saveChatGptApiKey(chatGptApiKey.trim());
+      setChatGptApiKey('');
       setChatGptKeyStatus('saved');
       onGptKeySaved();
     } catch (e) {
@@ -143,14 +144,27 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     }
   };
 
-  const handleDeleteKey = async (model: 'chatgpt' | 'perplexity') => {
-    if (!window.confirm(`${model === 'chatgpt' ? 'ChatGPT' : 'Perplexity'} API 키를 삭제하시겠습니까?`)) return;
+  const handleDeleteKey = async (model: 'gemini' | 'chatgpt') => {
+    const label = model === 'gemini' ? 'Gemini' : 'ChatGPT';
+    if (!window.confirm(`${label} API 키를 삭제하시겠습니까?`)) return;
+    if (model === 'gemini') setGeminiKeyError(null);
+    else setChatGptKeyError(null);
     try {
-      if (model === 'chatgpt') { await deleteChatGptApiKey(); onGptKeyDeleted(); setChatGptKeyStatus('unsaved'); }
-      else { await deletePerplexityApiKey(); onPerplexityKeyDeleted(); setPerplexityKeyStatus('unsaved'); }
+      if (model === 'gemini') {
+        await deleteGeminiApiKey();
+        onGeminiKeyDeleted();
+        setGeminiApiKey('');
+        setGeminiKeyStatus('unsaved');
+      } else {
+        await deleteChatGptApiKey();
+        onGptKeyDeleted();
+        setChatGptApiKey('');
+        setChatGptKeyStatus('unsaved');
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : 'API 키 삭제에 실패했습니다.';
-      if (model === 'chatgpt') setChatGptKeyError(message); else setPerplexityKeyError(message);
+      if (model === 'gemini') setGeminiKeyError(message);
+      else setChatGptKeyError(message);
     }
   };
 
@@ -164,7 +178,7 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
   const isStartDisabled =
     !selectedStartBook ||
-    (selectedAI === 'perplexity' && perplexityKeyStatus !== 'saved') ||
+    (selectedAI === 'gemini' && geminiKeyStatus !== 'saved') ||
     (selectedAI === 'chatgpt' && chatGptKeyStatus !== 'saved');
 
   const isGeneralStartDisabled = isStartDisabled || (isInProgress && inProgressMode !== 'general');
@@ -185,26 +199,33 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     onStart(selectedStartBook, selectedAI, mode, parsedCustomReference ? trimmedCustomReference : undefined);
   };
 
-  const getApiErrorMessage = (error: string | null, onSwitchToGemini: () => void, modelName: string) => {
+  const getApiErrorMessage = (
+    error: string | null,
+    onSwitchToGemini: (() => void) | undefined,
+    modelName: string,
+    isDeleteError = false
+  ) => {
     if (!error) return null;
 
     let specificHelp = '';
     const lowerError = error.toLowerCase();
-    if (modelName === 'Perplexity' && (lowerError.includes('invalid') || lowerError.includes('token'))) {
-      specificHelp = 'Perplexity 대시보드에서 API 키를 다시 복사해 주세요.';
+    if (!isDeleteError && modelName === 'Gemini' && (lowerError.includes('api key') || lowerError.includes('invalid') || lowerError.includes('유효'))) {
+      specificHelp = 'Google AI Studio에서 발급한 Gemini API 키가 올바른지 확인해 주세요.';
     }
-    if (modelName === 'ChatGPT' && (lowerError.includes('incorrect api key') || lowerError.includes('invalid authentication'))) {
+    if (!isDeleteError && modelName === 'ChatGPT' && (lowerError.includes('incorrect api key') || lowerError.includes('invalid authentication') || lowerError.includes('유효'))) {
       specificHelp = 'OpenAI API 키가 올바른지 확인해 주세요.';
     }
 
     return (
       <div className="mt-2 space-y-2 text-xs text-red-400">
-        <p>API 키 저장에 실패했습니다.</p>
+        <p>{isDeleteError ? 'API 키 삭제에 실패했습니다.' : 'API 키 저장에 실패했습니다.'}</p>
         <p className="rounded bg-red-900/50 p-2 font-mono text-red-300">상세 오류: {error}</p>
         {specificHelp && <p className="rounded bg-slate-700/50 p-3 text-slate-300">{specificHelp}</p>}
-        <button type="button" onClick={onSwitchToGemini} className="w-full rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-500">
-          Gemini 모델로 전환
-        </button>
+        {onSwitchToGemini && (
+          <button type="button" onClick={onSwitchToGemini} className="w-full rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-500">
+            Gemini 모델로 전환
+          </button>
+        )}
       </div>
     );
   };
@@ -317,16 +338,15 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             <h4 className="mb-3 text-center text-lg font-semibold text-slate-200">AI 모델 선택</h4>
             <div className="flex flex-wrap justify-center gap-4">
               <button onClick={() => setSelectedAI('gemini')} className={`rounded-lg px-5 py-2 font-semibold transition-all ${selectedAI === 'gemini' ? 'bg-blue-600 text-white ring-2 ring-blue-400' : 'bg-slate-600 text-slate-300 hover:bg-slate-500'}`}>Gemini</button>
-              <button onClick={() => setSelectedAI('perplexity')} className={`rounded-lg px-5 py-2 font-semibold transition-all ${selectedAI === 'perplexity' ? 'bg-purple-600 text-white ring-2 ring-purple-400' : 'bg-slate-600 text-slate-300 hover:bg-slate-500'}`}>Perplexity Sonar</button>
-              <button onClick={() => setSelectedAI('chatgpt')} className={`rounded-lg px-5 py-2 font-semibold transition-all ${selectedAI === 'chatgpt' ? 'bg-teal-600 text-white ring-2 ring-teal-400' : 'bg-slate-600 text-slate-300 hover:bg-slate-500'}`}>ChatGPT 4o-mini</button>
+              <button onClick={() => setSelectedAI('chatgpt')} className={`rounded-lg px-5 py-2 font-semibold transition-all ${selectedAI === 'chatgpt' ? 'bg-teal-600 text-white ring-2 ring-teal-400' : 'bg-slate-600 text-slate-300 hover:bg-slate-500'}`}>ChatGPT</button>
             </div>
           </div>
 
           <div className="mx-auto mt-2 w-full max-w-lg">
             {selectedAI === 'gemini' && (
               <div className="rounded-lg border border-blue-800/50 bg-slate-900/50 p-4">
-                <h5 className="mb-3 text-center font-semibold text-blue-300">Gemini 모델 선택</h5>
-                <div className="text-sm text-slate-200">
+                <h5 className="mb-3 text-center font-semibold text-blue-300">Gemini API 키 관리</h5>
+                <div className="mb-2 text-sm text-slate-200">
                   모델 선택:
                   <select
                     value={selectedGeminiModel}
@@ -342,28 +362,27 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                     ))}
                   </select>
                 </div>
-                <p className="mt-2 text-xs text-slate-400">
+                <p className="mb-3 text-xs text-slate-400">
                   기본 추천은 Gemini 3.7 Flash입니다.
                 </p>
-              </div>
-            )}
-            {selectedAI === 'perplexity' && (
-              <div className="rounded-lg border border-purple-800/50 bg-slate-900/50 p-4">
-                <h5 className="mb-3 text-center font-semibold text-purple-300">Perplexity API 키 관리</h5>
-                {perplexityKeyStatus === 'saved' ? (
+                {geminiKeyStatus === 'saved' ? (
                   <div className="flex items-center justify-between rounded-lg bg-slate-800 p-3">
                     <div className="flex items-center gap-2 text-green-400"><IconCheck className="h-5 w-5" /><span>API 키가 저장되었습니다.</span></div>
-                    <div className="flex gap-2"><button onClick={() => { setPerplexityKeyStatus('editing'); setPerplexityApiKey(''); setPerplexityKeyError(null); }} className="rounded-md bg-slate-600 px-4 py-1 text-sm text-slate-300 hover:bg-slate-500">수정</button><button onClick={() => handleDeleteKey('perplexity')} className="rounded-md bg-red-700 px-4 py-1 text-sm text-white hover:bg-red-600">삭제</button></div>
+                    <div className="flex gap-2">
+                      <button onClick={() => { setGeminiKeyStatus('editing'); setGeminiApiKey(''); setGeminiKeyError(null); }} className="rounded-md bg-slate-600 px-4 py-1 text-sm text-slate-300 hover:bg-slate-500">수정</button>
+                      <button onClick={() => handleDeleteKey('gemini')} className="rounded-md bg-red-700 px-4 py-1 text-sm text-white hover:bg-red-600">삭제</button>
+                    </div>
                   </div>
                 ) : (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <input type="password" value={perplexityApiKey} onChange={(e) => setPerplexityApiKey(e.target.value)} placeholder="pplx-..." className="w-full flex-1 rounded-md border border-slate-500 bg-slate-700 px-3 py-2 text-slate-100 placeholder-slate-400" />
-                      <button onClick={handleSavePerplexityKey} disabled={!perplexityApiKey || perplexityKeyStatus === 'saving'} className="rounded-lg bg-purple-600 px-4 py-2 font-semibold text-white hover:bg-purple-500 disabled:bg-slate-600">{perplexityKeyStatus === 'saving' ? '저장 중...' : '키 저장'}</button>
-                    </div>
-                    {perplexityKeyError && getApiErrorMessage(perplexityKeyError, () => setSelectedAI('gemini'), 'Perplexity')}
-                  </>
+                  <div className="flex items-center gap-2">
+                    <input type="password" value={geminiApiKey} onChange={(e) => setGeminiApiKey(e.target.value)} placeholder="AIza..." className="w-full flex-1 rounded-md border border-slate-500 bg-slate-700 px-3 py-2 text-slate-100 placeholder-slate-400" />
+                    <button onClick={handleSaveGeminiKey} disabled={!geminiApiKey || geminiKeyStatus === 'saving'} className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 disabled:bg-slate-600">{geminiKeyStatus === 'saving' ? '저장 중...' : '키 저장'}</button>
+                    {profile?.gemini_api_key && (
+                      <button type="button" onClick={() => { setGeminiKeyStatus('saved'); setGeminiApiKey(''); setGeminiKeyError(null); }} className="rounded-lg bg-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-500">취소</button>
+                    )}
+                  </div>
                 )}
+                {geminiKeyError && getApiErrorMessage(geminiKeyError, undefined, 'Gemini', geminiKeyStatus === 'saved')}
               </div>
             )}
             {selectedAI === 'chatgpt' && (
@@ -391,14 +410,15 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                     <div className="flex gap-2"><button onClick={() => { setChatGptKeyStatus('editing'); setChatGptApiKey(''); setChatGptKeyError(null); }} className="rounded-md bg-slate-600 px-4 py-1 text-sm text-slate-300 hover:bg-slate-500">수정</button><button onClick={() => handleDeleteKey('chatgpt')} className="rounded-md bg-red-700 px-4 py-1 text-sm text-white hover:bg-red-600">삭제</button></div>
                   </div>
                 ) : (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <input type="password" value={chatGptApiKey} onChange={(e) => setChatGptApiKey(e.target.value)} placeholder="sk-..." className="w-full flex-1 rounded-md border border-slate-500 bg-slate-700 px-3 py-2 text-slate-100 placeholder-slate-400" />
-                      <button onClick={handleSaveGptKey} disabled={!chatGptApiKey || chatGptKeyStatus === 'saving'} className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-500 disabled:bg-slate-600">{chatGptKeyStatus === 'saving' ? '저장 중...' : '키 저장'}</button>
-                    </div>
-                    {chatGptKeyError && getApiErrorMessage(chatGptKeyError, () => setSelectedAI('gemini'), 'ChatGPT')}
-                  </>
+                  <div className="flex items-center gap-2">
+                    <input type="password" value={chatGptApiKey} onChange={(e) => setChatGptApiKey(e.target.value)} placeholder="sk-..." className="w-full flex-1 rounded-md border border-slate-500 bg-slate-700 px-3 py-2 text-slate-100 placeholder-slate-400" />
+                    <button onClick={handleSaveGptKey} disabled={!chatGptApiKey || chatGptKeyStatus === 'saving'} className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-500 disabled:bg-slate-600">{chatGptKeyStatus === 'saving' ? '저장 중...' : '키 저장'}</button>
+                    {profile?.chatgpt_api_key && (
+                      <button type="button" onClick={() => { setChatGptKeyStatus('saved'); setChatGptApiKey(''); setChatGptKeyError(null); }} className="rounded-lg bg-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-500">취소</button>
+                    )}
+                  </div>
                 )}
+                {chatGptKeyError && getApiErrorMessage(chatGptKeyError, () => setSelectedAI('gemini'), 'ChatGPT', chatGptKeyStatus === 'saved')}
               </div>
             )}
           </div>
@@ -467,7 +487,7 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         isOpen={isCalvinChatOpen}
         onClose={() => setIsCalvinChatOpen(false)}
         aiModel={selectedAI}
-        hasPerplexityKey={Boolean(profile?.perplexity_api_key)}
+        hasGeminiKey={Boolean(profile?.gemini_api_key)}
         hasChatGptKey={Boolean(profile?.chatgpt_api_key)}
       />
       <DirectVersePickerModal

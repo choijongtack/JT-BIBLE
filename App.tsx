@@ -13,7 +13,7 @@ import PasswordResetScreen from './components/PasswordResetScreen';
 import DeleteConfirmationModal from './components/DeleteConfirmationModal';
 import ProgressDebugPanel from './components/ProgressDebugPanel';
 import { getStudyTopicForBook as getGeminiStudyTopic, getNextStudyTopic as getNextGeminiStudyTopic } from './services/geminiService';
-import { getStudyTopicForBook as getPerplexityStudyTopic, getNextStudyTopic as getNextPerplexityStudyTopic } from './services/perplexityService';
+
 import { getStudyTopicForBook as getChatGptStudyTopic, getNextStudyTopic as getNextChatGptStudyTopic } from './services/chatgptService';
 import { completeStudySession, getCompletedPassages, getStudySession, saveStudySession, updateUserProgress } from './services/userDataService';
 import type { CompletedPassage } from './services/userDataService';
@@ -267,7 +267,8 @@ const App: React.FC = () => {
     const resumeLearningSession = useCallback((sessionToResume: LearningSessionState, mode?: 'general' | 'advanced') => {
         dispatch({ type: 'START_FEATURE_LOADING', payload: `'${sessionToResume.topic}' 학습을 다시 시작합니다...` });
         const finalMode = mode ?? sessionToResume.mode ?? 'general';
-        const sessionToStart = { ...sessionToResume, mode: finalMode };
+        const safeAiModel: AiModel = sessionToResume.aiModel === 'chatgpt' ? 'chatgpt' : 'gemini';
+        const sessionToStart = { ...sessionToResume, aiModel: safeAiModel, mode: finalMode };
         dispatch({ type: 'START_LEARNING', payload: sessionToStart });
     }, []);
 
@@ -299,9 +300,9 @@ const App: React.FC = () => {
             
             dispatch({ type: 'START_FEATURE_LOADING', payload: `'${topicToGet}'${isNextTopic ? ' 다음' : '의 첫'} 주제를 찾는 중...` });
 
-            if (finalAiModel === 'perplexity') {
-                nextTopic = isNextTopic ? await getNextPerplexityStudyTopic(topicToGet, book) : await getPerplexityStudyTopic(topicToGet);
-            } else if (finalAiModel === 'chatgpt') {
+
+
+            if (finalAiModel === 'chatgpt') {
 // FIX: Corrected a function call that was causing a runtime error.
 // The `getNextChatGptStudyTopic` function expects two arguments, but was being called with one when a new session was started.
 // This has been changed to `getChatGptStudyTopic`, which correctly handles fetching the first topic for a book.
@@ -578,17 +579,17 @@ const App: React.FC = () => {
         dispatch({ type: 'UPDATE_LEARNING_STATE', payload: newState });
     }, [dispatch]);
 
+    const handleGeminiKeySaved = useCallback(() => {
+        setProfile(prev => {
+            if (!prev) return null;
+            return { ...prev, gemini_api_key: 'key_saved_placeholder' };
+        });
+    }, [setProfile]);
+
     const handleGptKeySaved = useCallback(() => {
         setProfile(prev => {
             if (!prev) return null;
             return { ...prev, chatgpt_api_key: 'key_saved_placeholder' };
-        });
-    }, [setProfile]);
-    
-    const handlePerplexityKeySaved = useCallback(() => {
-        setProfile(prev => {
-            if (!prev) return null;
-            return { ...prev, perplexity_api_key: 'key_saved_placeholder' };
         });
     }, [setProfile]);
 
@@ -633,10 +634,12 @@ const App: React.FC = () => {
                         completedPassages={completedPassages}
                         onLogout={logout}
                         onDelete={() => dispatch({ type: 'OPEN_DELETE_MODAL' })}
+                        onGeminiKeySaved={handleGeminiKeySaved}
                         onGptKeySaved={handleGptKeySaved}
-                        onPerplexityKeySaved={handlePerplexityKeySaved}
+
+                        onGeminiKeyDeleted={() => setProfile(prev => prev ? { ...prev, gemini_api_key: undefined } : null)}
                         onGptKeyDeleted={() => setProfile(prev => prev ? { ...prev, chatgpt_api_key: undefined } : null)}
-                        onPerplexityKeyDeleted={() => setProfile(prev => prev ? { ...prev, perplexity_api_key: undefined } : null)}
+
                     />
                 );
             case 'login':

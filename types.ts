@@ -30,12 +30,12 @@ export type AppStatus = 'login' | 'idle' | 'loading' | 'learning' | 'finished' |
 
 export type ChatMessage = {
   // FIX: Expanded `role` to include 'system' to properly handle chat history for models
-  // that use a system prompt (e.g., ChatGPT, Perplexity).
+  // that use a system prompt (e.g., ChatGPT).
   role: 'user' | 'model' | 'system';
   content: string;
 };
 
-export type AiModel = 'gemini' | 'perplexity' | 'chatgpt';
+export type AiModel = 'gemini' | 'chatgpt';
 
 export interface ChatCompletionResponse {
   choices?: Array<{
@@ -93,6 +93,7 @@ export interface Profile {
     id: string;
     email?: string;
     progress: UserProgress;
+    gemini_api_key?: string;
     chatgpt_api_key?: string;
-    perplexity_api_key?: string;
+
 }

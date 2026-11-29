@@ -15,7 +15,6 @@ import LoadingDots from './learning/LoadingDots';
 import StepSelectionModal from './learning/StepSelectionModal';
 import PrayerModal from './PrayerModal';
 import { generatePrayerForTopic as generateGeminiPrayer, getGeminiModelDisplayName } from '../services/geminiService';
-import { generatePrayerForTopic as generatePerplexityPrayer } from '../services/perplexityService';
 import { generatePrayerForTopic as generateChatGptPrayer, getChatGptModelDisplayName } from '../services/chatgptService';
 
 
@@ -33,8 +32,6 @@ const getAiModelDisplayName = (aiModel: LearningSessionState['aiModel']) => {
   switch (aiModel) {
     case 'gemini':
       return getGeminiModelDisplayName();
-    case 'perplexity':
-      return 'Perplexity Sonar';
     case 'chatgpt':
       return getChatGptModelDisplayName();
     default:
@@ -264,9 +261,6 @@ const ConversationalLearning: React.FC<ConversationalLearningProps> = ({ savedSe
     let generatedPrayer: string | null = null;
     try {
         switch (aiModel) {
-            case 'perplexity':
-                generatedPrayer = await generatePerplexityPrayer(topic, mode);
-                break;
             case 'chatgpt':
                 generatedPrayer = await generateChatGptPrayer(topic, mode);
                 break;

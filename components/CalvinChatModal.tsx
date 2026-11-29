@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import type { AiModel } from '../types';
-import { getCalvinInterpretationFromWeb } from '../services/perplexityService';
 import { getCalvinInterpretationFromGemini } from '../services/geminiService';
 import { getCalvinInterpretationFromChatGpt } from '../services/chatgptService';
 import { searchCalvinChunksWithTranslation } from '../services/calvinCitationService';
+import { hasSupportedCalvinCitations } from '../services/calvinCitationValidation';
 import { buildWebSourcesBlock, searchInterpretationWeb } from '../services/webSearchService';
 
 type CalvinMessage = {
@@ -19,7 +19,7 @@ interface CalvinChatModalProps {
   isOpen: boolean;
   onClose: () => void;
   aiModel: AiModel;
-  hasPerplexityKey: boolean;
+  hasGeminiKey: boolean;
   hasChatGptKey: boolean;
 }
 
@@ -35,7 +35,6 @@ const splitSections = (text: string): { originalText: string; interpretationText
 const getModelLabel = (aiModel: AiModel): string => {
   switch (aiModel) {
     case 'chatgpt': return 'ChatGPT';
-    case 'perplexity': return 'Perplexity';
     default: return 'Gemini';
   }
 };
@@ -44,7 +43,7 @@ const CalvinChatModal: React.FC<CalvinChatModalProps> = ({
   isOpen,
   onClose,
   aiModel,
-  hasPerplexityKey,
+  hasGeminiKey,
   hasChatGptKey,
 }) => {
   const [input, setInput] = useState('');
@@ -53,14 +52,14 @@ const CalvinChatModal: React.FC<CalvinChatModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const disabledReason = useMemo(() => {
-    if (aiModel === 'perplexity' && !hasPerplexityKey) {
-      return 'Perplexity API 키가 필요합니다. 메인 화면에서 키를 저장해 주세요.';
+    if (aiModel === 'gemini' && !hasGeminiKey) {
+      return 'Gemini API 키가 필요합니다. 메인 화면에서 키를 저장해 주세요.';
     }
     if (aiModel === 'chatgpt' && !hasChatGptKey) {
       return 'ChatGPT API 키가 필요합니다. 메인 화면에서 키를 저장해 주세요.';
     }
     return null;
-  }, [aiModel, hasPerplexityKey, hasChatGptKey]);
+  }, [aiModel, hasGeminiKey, hasChatGptKey]);
 
   if (!isOpen) return null;
 
@@ -71,8 +70,6 @@ const CalvinChatModal: React.FC<CalvinChatModalProps> = ({
     webSourcesText: string
   ): Promise<string> => {
     switch (aiModel) {
-      case 'perplexity':
-        return getCalvinInterpretationFromWeb(question, translatedQuery, chunks);
       case 'chatgpt':
         return getCalvinInterpretationFromChatGpt(question, translatedQuery, chunks, webSourcesText);
       default:
@@ -90,12 +87,15 @@ const CalvinChatModal: React.FC<CalvinChatModalProps> = ({
     setInput('');
 
     try {
-      const { translatedQuery, chunks } = await searchCalvinChunksWithTranslation(question, 5);
+      const { translatedQuery, chunks } = await searchCalvinChunksWithTranslation(question, 5, aiModel);
       const interpretationQuery = `${translatedQuery} Calvin Institutes commentary interpretation theology`;
       const webSources = await searchInterpretationWeb(interpretationQuery, 5);
       const webSourcesText = buildWebSourcesBlock(webSources);
       const aiText = await askByModel(question, translatedQuery, chunks, webSourcesText);
       const parsed = splitSections(aiText);
+      if (!chunks.length || !hasSupportedCalvinCitations(aiText, chunks)) {
+        throw new Error('검색된 PDF 페이지와 답변 인용을 대조할 수 없습니다. 질문을 바꾸어 다시 시도해 주세요.');
+      }
 
       const fallbackOriginal = chunks
         .slice(0, 3)

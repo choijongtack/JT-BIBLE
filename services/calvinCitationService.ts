@@ -1,4 +1,7 @@
 import { supabase } from './supabaseClient';
+import type { AiModel } from '../types';
+import { translateTextWithGemini } from './geminiService';
+import { translateTextWithChatGpt } from './chatgptService';
 
 export interface CalvinChunk {
   id: string;
@@ -9,16 +12,11 @@ export interface CalvinChunk {
 }
 
 const HANGUL_REGEX = /[가-힣]/;
-const GEMINI_PROXY_FUNCTION_NAME = 'gemini-proxy';
 
-const extractGeminiText = (data: unknown): string | null => {
-  const response = data as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  return response.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
-};
-
-export const translateKoreanQueryToEnglish = async (queryText: string): Promise<string> => {
+export const translateKoreanQueryToEnglish = async (
+  queryText: string,
+  aiModel: AiModel = 'gemini'
+): Promise<string> => {
   if (!HANGUL_REGEX.test(queryText)) return queryText;
 
   const prompt = [
@@ -27,28 +25,34 @@ export const translateKoreanQueryToEnglish = async (queryText: string): Promise<
     `Korean query: ${queryText}`,
   ].join('\n');
 
-  const { data, error } = await supabase.functions.invoke(GEMINI_PROXY_FUNCTION_NAME, {
-    body: {
-      payload: {
-        contents: [{ parts: [{ text: prompt }] }],
-      },
-    },
-  });
-
-  if (error) {
-    console.warn('Korean->English translation failed:', error.message);
+  try {
+    let translated = '';
+    switch (aiModel) {
+      case 'chatgpt':
+        translated = await translateTextWithChatGpt(prompt);
+        break;
+      case 'gemini':
+      default:
+        translated = await translateTextWithGemini(prompt);
+        break;
+    }
+    if (!translated) return queryText;
+    return translated.trim();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn('Korean->English translation failed:', message);
     return queryText;
   }
-
-  const translated = extractGeminiText(data);
-  if (!translated) return queryText;
-  return translated.trim();
 };
 
-export const searchCalvinChunks = async (queryText: string, matchCount = 3): Promise<CalvinChunk[]> => {
+export const searchCalvinChunks = async (
+  queryText: string,
+  matchCount = 3,
+  aiModel: AiModel = 'gemini'
+): Promise<CalvinChunk[]> => {
   const q = queryText.trim();
   if (!q) return [];
-  const translatedQuery = await translateKoreanQueryToEnglish(q);
+  const translatedQuery = await translateKoreanQueryToEnglish(q, aiModel);
 
   const { data, error } = await supabase.rpc('search_calvin_chunks', {
     query_text: translatedQuery,
@@ -65,12 +69,13 @@ export const searchCalvinChunks = async (queryText: string, matchCount = 3): Pro
 
 export const searchCalvinChunksWithTranslation = async (
   queryText: string,
-  matchCount = 5
+  matchCount = 5,
+  aiModel: AiModel = 'gemini'
 ): Promise<{ translatedQuery: string; chunks: CalvinChunk[] }> => {
   const q = queryText.trim();
   if (!q) return { translatedQuery: '', chunks: [] };
 
-  const translatedQuery = await translateKoreanQueryToEnglish(q);
+  const translatedQuery = await translateKoreanQueryToEnglish(q, aiModel);
   const { data, error } = await supabase.rpc('search_calvin_chunks', {
     query_text: translatedQuery,
     match_count: matchCount,
@@ -97,6 +102,6 @@ export const buildCalvinContextBlock = (chunks: CalvinChunk[]): string => {
     '',
     '[응답 규칙]',
     '- 위 근거를 우선 사용하세요.',
-    '- 신학적 주장 문장에는 반드시 [기독교강요 p.xxx] 또는 [Inst.x.x.x]를 붙이세요.',
+    '- 신학적 주장 문장에는 검색된 PDF 페이지의 [기독교강요 p.xxx]를 붙이세요. Inst 권·장·절 인용은 사용하지 마세요.',
   ].join('\n');
 };

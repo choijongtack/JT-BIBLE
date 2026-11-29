@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { continueLearningConversation as continueGeminiConversation } from '../services/geminiService';
-import { continueLearningConversation as continuePerplexityConversation } from '../services/perplexityService';
+
 import { continueLearningConversation as continueChatGptConversation } from '../services/chatgptService';
 import type { ChatMessage, Quiz, LearningSessionState } from '../types';
 // FIX: `QuestionType` is exported from `types.ts`, not `constants.ts`. Corrected the import path.
@@ -10,6 +10,8 @@ import { createFallbackQuiz, constructEnforcedPrompt, normalizeText, isValidQuiz
 import { parseReference } from '../services/bibleUtils';
 import { buildSystemInstruction } from '../services/instructionTemplate';
 import { buildCalvinContextBlock, searchCalvinChunks } from '../services/calvinCitationService';
+import type { CalvinChunk } from '../services/calvinCitationService';
+import { hasSupportedCalvinCitations } from '../services/calvinCitationValidation';
 
 // FIX: Corrected the malformed ProcessedResponse interface which contained a pasted error message.
 export interface ProcessedResponse {
@@ -29,24 +31,18 @@ interface UseAIConversationProps {
   bibleVerse: string | null;
 }
 
-// FIX: Corrected the ApiChatMessage type to only include roles supported by the Perplexity/ChatGPT APIs.
+// FIX: Corrected the ApiChatMessage type to only include roles supported by the ChatGPT API.
 // The 'model' role is specific to our internal state and is mapped to 'assistant' before being sent.
 type ApiChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
 const CALVIN_CITATION_POLICY = `
 [출처 인용 규칙 - 필수]
 - 신학적 해석, 적용, 교리 판단이 포함된 문장에는 반드시 출처 태그를 붙이세요.
-- 허용 형식은 다음 둘 중 하나입니다: [기독교강요 p.123], [Inst.3.2.7]
+- 허용 형식: [기독교강요 p.123]. 제공된 검색 근거의 PDF 페이지만 인용하세요. 권·장·절 메타데이터가 없으므로 [Inst.x.x.x]는 사용하지 마세요.
 - 출처 태그가 없는 단정 문장은 작성하지 마세요.
 - 출처를 모르면 추측하지 말고 "출처 확인 필요"라고 명시하세요.
 `.trim();
 
-const CALVIN_PAGE_CITATION_REGEX = /\[기독교강요\s*p\.\s*\d+(?:\s*[-–]\s*\d+)?\]/;
-const CALVIN_REF_CITATION_REGEX = /\[Inst\.\d+\.\d+\.\d+\]/i;
-
-const hasCalvinCitation = (text: string): boolean => {
-    return CALVIN_PAGE_CITATION_REGEX.test(text) || CALVIN_REF_CITATION_REGEX.test(text);
-};
 
 const isControlOrBootstrapMessage = (userMessage: string): boolean => {
     const normalized = userMessage.trim();
@@ -305,9 +301,11 @@ export const useAIConversation = ({ initialChatHistory, topic, mode, aiModel, bi
         try {
             const systemInstruction = `${buildSystemInstruction(topic, mode)}\n\n${CALVIN_CITATION_POLICY}`;
             let calvinContextBlock = '';
+            let citationSources: CalvinChunk[] = [];
             if (!isControlOrBootstrapMessage(messageContent)) {
                 const query = `${topic}\n${messageContent}`;
-                const chunks = await searchCalvinChunks(query, 3);
+                const chunks = await searchCalvinChunks(query, 3, aiModel);
+                citationSources = chunks;
                 calvinContextBlock = buildCalvinContextBlock(chunks);
             }
             const messageForModel = calvinContextBlock
@@ -321,7 +319,7 @@ export const useAIConversation = ({ initialChatHistory, topic, mode, aiModel, bi
                     return continueGeminiConversation(chatHistory, finalApiMessage, topic, mode, CALVIN_CITATION_POLICY);
                 }
 
-                // For ChatGPT and Perplexity, keep the latest system instruction at the front on every request.
+                // For ChatGPT, keep the latest system instruction at the front on every request.
                 const historyForApi: ApiChatMessage[] = withSystemInstruction(chatHistory.map((m): ApiChatMessage => {
                     switch (m.role) {
                         case 'model': return { role: 'assistant', content: m.content };
@@ -331,34 +329,32 @@ export const useAIConversation = ({ initialChatHistory, topic, mode, aiModel, bi
                 }), systemInstruction);
 
                 const finalApiMessage = constructEnforcedPrompt(messageForModel, topic, bibleVerse, options);
-                if (aiModel === 'perplexity') {
-                    return continuePerplexityConversation(historyForApi, finalApiMessage);
-                }
                 return continueChatGptConversation(historyForApi, finalApiMessage);
             };
 
             let responseText = await callModelWithMessage(messageForModel);
             let processed = processAIResponse(responseText);
 
-            if (requiresCalvinCitation(processed, messageContent) && !hasCalvinCitation(processed.cleanedText)) {
+            if (requiresCalvinCitation(processed, messageContent) && !hasSupportedCalvinCitations(processed.cleanedText, citationSources)) {
+                if (!citationSources.length) throw new Error('기독교 강요 근거를 조회하지 못해 답변 출처를 확인할 수 없습니다. 다시 시도해 주세요.');
                 const retryInstruction = [
                     "직전 답변을 다시 작성하세요.",
                     "모든 신학적 주장 문장 끝에 반드시 인용 태그를 붙이세요.",
-                    "허용 형식: [기독교강요 p.123] 또는 [Inst.3.2.7]",
+                    `허용 형식: [기독교강요 p.페이지번호]. 검색된 페이지(${citationSources.map(source => `${source.page_from}-${source.page_to}`).join(', ')})만 인용하세요. Inst 권·장·절 인용은 사용할 수 없습니다.`,
                     "출처를 모르면 '출처 확인 필요'로 명시하세요.",
                 ].join('\n');
 
                 responseText = await callModelWithMessage(`${messageForModel}\n\n${retryInstruction}`);
                 processed = processAIResponse(responseText);
 
-                if (requiresCalvinCitation(processed, messageContent) && !hasCalvinCitation(processed.cleanedText)) {
-                    throw new Error("AI 응답에 기독교 강요 인용 태그가 없어 표시하지 않았습니다. 다시 시도해 주세요.");
+                if (requiresCalvinCitation(processed, messageContent) && !hasSupportedCalvinCitations(processed.cleanedText, citationSources)) {
+                    throw new Error('검색 근거와 일치하지 않는 기독교 강요 인용이 있어 답변을 표시하지 않았습니다. 다시 시도해 주세요.');
                 }
             }
 
             const newModelMessage: ChatMessage = { role: 'model', content: responseText };
             
-            if (aiModel === 'chatgpt' || aiModel === 'perplexity') {
+            if (aiModel === 'chatgpt') {
                  setChatHistory(prev => withSystemInstruction([...prev, newUserMessage, newModelMessage], systemInstruction));
             } else {
                  setChatHistory(prev => [...prev, newUserMessage, newModelMessage]);

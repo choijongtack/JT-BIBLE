@@ -6,7 +6,7 @@ create table if not exists public.study_sessions (
   book text not null,
   topic text not null,
   mode text not null check (mode in ('general', 'advanced')),
-  ai_model text not null check (ai_model in ('gemini', 'perplexity', 'chatgpt')),
+  ai_model text not null check (ai_model in ('gemini', 'chatgpt')),
   current_step text not null,
   messages jsonb not null default '[]'::jsonb,
   bible_verse text,
