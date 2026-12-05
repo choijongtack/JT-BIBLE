@@ -29,8 +29,8 @@ const PasswordResetScreen: React.FC<Props> = ({ onSubmit, onBack }) => {
     {message ? <><p className="text-green-400 text-center mb-6">{message}</p><button onClick={onBack} className="w-full rounded-xl bg-blue-600 py-3 font-bold text-white">로그인으로 돌아가기</button></> :
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <p role="alert" className="rounded-md border border-red-500/50 bg-red-900/20 p-3 text-center text-sm text-red-400">{error}</p>}
-        <input aria-label="새 비밀번호" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="새 비밀번호" required className="w-full rounded-lg border border-slate-600 bg-slate-900/50 px-4 py-3 text-white" />
-        <input aria-label="새 비밀번호 확인" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="새 비밀번호 확인" required className="w-full rounded-lg border border-slate-600 bg-slate-900/50 px-4 py-3 text-white" />
+        <input aria-label="새 비밀번호" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="새 비밀번호" required className="w-full rounded-lg border border-slate-600 bg-slate-900/50 px-4 py-3 text-white" />
+        <input aria-label="새 비밀번호 확인" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="새 비밀번호 확인" required className="w-full rounded-lg border border-slate-600 bg-slate-900/50 px-4 py-3 text-white" />
         <button disabled={loading} className="w-full rounded-xl bg-blue-600 py-3 font-bold text-white disabled:bg-slate-600">{loading ? '변경 중...' : '비밀번호 변경'}</button>
       </form>}
   </div>;

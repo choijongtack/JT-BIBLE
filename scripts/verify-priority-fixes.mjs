@@ -26,6 +26,7 @@ assert.equal(quiz.isValidQuiz({ topic: 'test', questions: [{ ...question, answer
 const { hasSupportedCalvinCitations: supported } = await load('services/calvinCitationValidation.ts');
 const sources = [{ page_from: 12, page_to: 13 }];
 assert.equal(supported('근거 [기독교강요 p.12]', sources), true);
+assert.equal(supported('근거 [기독교 강요 p.12]', sources), true);
 assert.equal(supported('근거 [기독교강요 p.12-13]', sources), true);
 assert.equal(supported('근거 [기독교강요 p.14]', sources), false);
 assert.equal(supported('근거 [기독교강요 p.12] [기독교강요 p.99]', sources), false);

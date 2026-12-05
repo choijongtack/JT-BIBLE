@@ -88,13 +88,13 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onRegister, onResetP
             </div>
           )}
 
-          {isResetting ? <div className="space-y-5">
+          {isResetting ? <form onSubmit={(e) => { e.preventDefault(); handleReset(); }} className="space-y-5">
             <p className="text-slate-300 text-center">가입한 이메일을 입력하면 비밀번호 재설정 링크를 보내드립니다.</p>
             {resetSent && <p className="text-green-400 text-center text-sm">재설정 이메일을 확인해주세요.</p>}
-            <input id="reset-email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600 rounded-lg text-white" required />
-            <button onClick={handleReset} disabled={isSubmitting} className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl disabled:bg-slate-600">{isSubmitting ? '발송 중...' : '재설정 이메일 보내기'}</button>
+            <input id="reset-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600 rounded-lg text-white" required />
+            <button type="submit" disabled={isSubmitting} className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl disabled:bg-slate-600">{isSubmitting ? '발송 중...' : '재설정 이메일 보내기'}</button>
             <button type="button" onClick={() => { setIsResetting(false); setResetSent(false); }} className="w-full text-sm text-blue-400">로그인으로 돌아가기</button>
-          </div> : <>
+          </form> : <>
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
@@ -104,6 +104,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onRegister, onResetP
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
@@ -121,6 +122,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onRegister, onResetP
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete={isSigningUp ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="비밀번호를 입력하세요"
@@ -150,7 +152,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onRegister, onResetP
                   비밀번호 확인
                 </label>
                 <input
-                  id="confirm-password"
+                  id="confirm-password" autoComplete="new-password"
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}

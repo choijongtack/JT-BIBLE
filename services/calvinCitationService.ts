@@ -12,16 +12,50 @@ export interface CalvinChunk {
 }
 
 const HANGUL_REGEX = /[가-힣]/;
+const META_QUERY_WORDS = new Set([
+  'relationship',
+  'relationships',
+  'relation',
+  'explain',
+  'explanation',
+  'difference',
+  'differences',
+  'between',
+  'meaning',
+  'calvin',
+  'institutes',
+  'about',
+  'what',
+  'how',
+  'describe',
+  'tell',
+]);
+
+const sanitizeEnglishSearchQuery = (raw: string): string => {
+  const cleaned = raw
+    .replace(/["'`.,!?;:()\[\]{}]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+
+  const filtered = cleaned
+    .split(' ')
+    .filter(word => word && !META_QUERY_WORDS.has(word.toLowerCase()));
+
+  return filtered.length > 0 ? filtered.join(' ') : cleaned;
+};
 
 export const translateKoreanQueryToEnglish = async (
   queryText: string,
-  aiModel: AiModel = 'gemini'
+  aiModel: AiModel = 'gemini',
+  options?: { throwOnTranslationError?: boolean }
 ): Promise<string> => {
   if (!HANGUL_REGEX.test(queryText)) return queryText;
 
   const prompt = [
-    'Translate the Korean query into concise theological English keywords for document retrieval.',
-    'Output only one line of English text, no quotes, no markdown.',
+    "Translate the Korean question into 2 to 5 concise English theological keywords for searching John Calvin's Institutes (Beveridge translation).",
+    'Output only space-separated English keywords on one line, with no quotes, punctuation, or markdown.',
+    'Exclude generic meta words such as relationship, explain, difference, between, meaning, calvin, or institutes.',
     `Korean query: ${queryText}`,
   ].join('\n');
 
@@ -36,9 +70,12 @@ export const translateKoreanQueryToEnglish = async (
         translated = await translateTextWithGemini(prompt);
         break;
     }
-    if (!translated) return queryText;
-    return translated.trim();
+    const sanitized = sanitizeEnglishSearchQuery(translated);
+    return sanitized || queryText;
   } catch (error) {
+    if (options?.throwOnTranslationError) {
+      throw error;
+    }
     const message = error instanceof Error ? error.message : String(error);
     console.warn('Korean->English translation failed:', message);
     return queryText;
@@ -70,12 +107,13 @@ export const searchCalvinChunks = async (
 export const searchCalvinChunksWithTranslation = async (
   queryText: string,
   matchCount = 5,
-  aiModel: AiModel = 'gemini'
+  aiModel: AiModel = 'gemini',
+  options?: { throwOnTranslationError?: boolean }
 ): Promise<{ translatedQuery: string; chunks: CalvinChunk[] }> => {
   const q = queryText.trim();
   if (!q) return { translatedQuery: '', chunks: [] };
 
-  const translatedQuery = await translateKoreanQueryToEnglish(q, aiModel);
+  const translatedQuery = await translateKoreanQueryToEnglish(q, aiModel, options);
   const { data, error } = await supabase.rpc('search_calvin_chunks', {
     query_text: translatedQuery,
     match_count: matchCount,

@@ -24,12 +24,15 @@ const GEMINI_FALLBACK_MODELS = GEMINI_ALLOWED_MODELS.map(model => model.value);
 
 type GeminiModel = typeof GEMINI_ALLOWED_MODELS[number]['value'];
 
+let sessionWorkingGeminiModel: GeminiModel | null = null;
+
 const isAllowedGeminiModel = (model: string): model is GeminiModel =>
     GEMINI_ALLOWED_MODELS.some(option => option.value === model);
 
 export const setPreferredGeminiModel = (model: string) => {
     const nextModel = model?.trim();
     if (!nextModel || !isAllowedGeminiModel(nextModel)) return;
+    sessionWorkingGeminiModel = null;
     if (typeof window !== 'undefined') {
         window.localStorage.setItem(PREFERRED_GEMINI_MODEL_KEY, nextModel);
     }
@@ -54,7 +57,7 @@ export const getGeminiModelDisplayName = (model = getGeminiModel()) =>
 
 const getModelCandidateList = (preferred: string) => {
     const pref = preferred?.trim();
-    const candidates = [pref, ...GEMINI_FALLBACK_MODELS];
+    const candidates = [sessionWorkingGeminiModel, pref, ...GEMINI_FALLBACK_MODELS];
     return Array.from(new Set(candidates.filter((item): item is GeminiModel => Boolean(item) && isAllowedGeminiModel(item))));
 };
 
@@ -136,6 +139,7 @@ const callGeminiProxy = async (payload: object): Promise<string> => {
             throw new Error('Gemini API로부터 유효한 텍스트 응답을 받지 못했습니다.');
         }
 
+        sessionWorkingGeminiModel = model;
         return data.candidates[0].content.parts[0].text;
     }
 
@@ -323,12 +327,17 @@ export const getCalvinInterpretationFromGemini = async (
     koreanQuestion: string,
     englishQuery: string,
     sourceChunks: { page_from: number; page_to: number; content: string }[],
-    webSourcesText: string = ''
+    webSourcesText: string = '',
+    extraInstruction: string = ''
 ): Promise<string> => {
+    const allowedPages = sourceChunks
+        .map((c) => (c.page_from === c.page_to ? `p.${c.page_from}` : `p.${c.page_from}-${c.page_to}`))
+        .join(', ');
+
     const sourceBlock = sourceChunks
         .map((c, idx) => {
             const p = c.page_from === c.page_to ? `p.${c.page_from}` : `p.${c.page_from}-${c.page_to}`;
-            return `[${idx + 1}] ${p}\n${c.content}`;
+            return `[${idx + 1}] [기독교강요 ${p}]\n${c.content}`;
         })
         .join('\n\n');
 
@@ -339,6 +348,11 @@ export const getCalvinInterpretationFromGemini = async (
         '원본 내용:',
         '해석 내용:',
         '',
+        '[Citation Rules - Mandatory]',
+        '- In both "원본 내용:" and "해석 내용:", whenever summarizing/citing excerpts or making theological claims, include at least one citation tag in the exact format [기독교강요 p.숫자] or [기독교강요 p.시작-끝].',
+        `- Only cite PDF pages from the provided excerpts (${allowedPages || 'none'}). Never guess or invent other page numbers.`,
+        '- Never use book/chapter/section citations such as [Inst.3.11.1].',
+        '',
         `한국어 질문: ${koreanQuestion}`,
         `영어 검색 질의: ${englishQuery}`,
         '',
@@ -347,7 +361,8 @@ export const getCalvinInterpretationFromGemini = async (
         '',
         '[Web interpretation sources]',
         webSourcesText || '(no web interpretation sources)',
-    ].join('\n');
+        extraInstruction.trim() ? `\n[Additional Instruction]\n${extraInstruction.trim()}` : '',
+    ].filter(Boolean).join('\n');
 
     const payload = {
         contents: [{ parts: [{ text: prompt }] }]

@@ -374,13 +374,19 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2">
-                    <input type="password" value={geminiApiKey} onChange={(e) => setGeminiApiKey(e.target.value)} placeholder="AIza..." className="w-full flex-1 rounded-md border border-slate-500 bg-slate-700 px-3 py-2 text-slate-100 placeholder-slate-400" />
-                    <button onClick={handleSaveGeminiKey} disabled={!geminiApiKey || geminiKeyStatus === 'saving'} className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 disabled:bg-slate-600">{geminiKeyStatus === 'saving' ? '저장 중...' : '키 저장'}</button>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (geminiApiKey && geminiKeyStatus !== 'saving') handleSaveGeminiKey();
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <input type="password" autoComplete="off" value={geminiApiKey} onChange={(e) => setGeminiApiKey(e.target.value)} placeholder="AIza..." className="w-full flex-1 rounded-md border border-slate-500 bg-slate-700 px-3 py-2 text-slate-100 placeholder-slate-400" />
+                    <button type="submit" disabled={!geminiApiKey || geminiKeyStatus === 'saving'} className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 disabled:bg-slate-600">{geminiKeyStatus === 'saving' ? '저장 중...' : '키 저장'}</button>
                     {profile?.gemini_api_key && (
                       <button type="button" onClick={() => { setGeminiKeyStatus('saved'); setGeminiApiKey(''); setGeminiKeyError(null); }} className="rounded-lg bg-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-500">취소</button>
                     )}
-                  </div>
+                  </form>
                 )}
                 {geminiKeyError && getApiErrorMessage(geminiKeyError, undefined, 'Gemini', geminiKeyStatus === 'saved')}
               </div>
@@ -410,13 +416,19 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                     <div className="flex gap-2"><button onClick={() => { setChatGptKeyStatus('editing'); setChatGptApiKey(''); setChatGptKeyError(null); }} className="rounded-md bg-slate-600 px-4 py-1 text-sm text-slate-300 hover:bg-slate-500">수정</button><button onClick={() => handleDeleteKey('chatgpt')} className="rounded-md bg-red-700 px-4 py-1 text-sm text-white hover:bg-red-600">삭제</button></div>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2">
-                    <input type="password" value={chatGptApiKey} onChange={(e) => setChatGptApiKey(e.target.value)} placeholder="sk-..." className="w-full flex-1 rounded-md border border-slate-500 bg-slate-700 px-3 py-2 text-slate-100 placeholder-slate-400" />
-                    <button onClick={handleSaveGptKey} disabled={!chatGptApiKey || chatGptKeyStatus === 'saving'} className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-500 disabled:bg-slate-600">{chatGptKeyStatus === 'saving' ? '저장 중...' : '키 저장'}</button>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (chatGptApiKey && chatGptKeyStatus !== 'saving') handleSaveGptKey();
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <input type="password" autoComplete="off" value={chatGptApiKey} onChange={(e) => setChatGptApiKey(e.target.value)} placeholder="sk-..." className="w-full flex-1 rounded-md border border-slate-500 bg-slate-700 px-3 py-2 text-slate-100 placeholder-slate-400" />
+                    <button type="submit" disabled={!chatGptApiKey || chatGptKeyStatus === 'saving'} className="rounded-lg bg-teal-600 px-4 py-2 font-semibold text-white hover:bg-teal-500 disabled:bg-slate-600">{chatGptKeyStatus === 'saving' ? '저장 중...' : '키 저장'}</button>
                     {profile?.chatgpt_api_key && (
                       <button type="button" onClick={() => { setChatGptKeyStatus('saved'); setChatGptApiKey(''); setChatGptKeyError(null); }} className="rounded-lg bg-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-500">취소</button>
                     )}
-                  </div>
+                  </form>
                 )}
                 {chatGptKeyError && getApiErrorMessage(chatGptKeyError, () => setSelectedAI('gemini'), 'ChatGPT', chatGptKeyStatus === 'saved')}
               </div>

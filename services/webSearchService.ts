@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { supabase, supabaseUrl } from './supabaseClient';
 
 export interface WebSearchItem {
   title: string;
@@ -13,26 +13,41 @@ export const searchInterpretationWeb = async (
   const q = query.trim();
   if (!q) return [];
 
-  const { data, error } = await supabase.functions.invoke('web-search-proxy', {
-    body: { query: q, numResults },
-  });
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return [];
 
-  if (error) {
-    console.warn('web-search-proxy invoke failed:', error.message);
+    const response = await fetch(`${supabaseUrl}/functions/v1/web-search-proxy`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ query: q, numResults }),
+    });
+
+    if (!response.ok) {
+      console.warn('web-search-proxy invoke failed:', response.status, response.statusText);
+      return [];
+    }
+
+    const data = await response.json();
+    const items = Array.isArray(data?.results) ? data.results : [];
+    return items
+      .map((i: unknown) => {
+        const item = i as Partial<WebSearchItem>;
+        return {
+          title: String(item.title || ''),
+          url: String(item.url || ''),
+          snippet: String(item.snippet || ''),
+        };
+      })
+      .filter((i: WebSearchItem) => i.title || i.url || i.snippet);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn('web-search-proxy invoke failed:', message);
     return [];
   }
-
-  const items = Array.isArray(data?.results) ? data.results : [];
-  return items
-    .map((i: unknown) => {
-      const item = i as Partial<WebSearchItem>;
-      return ({
-      title: String(item.title || ''),
-      url: String(item.url || ''),
-      snippet: String(item.snippet || ''),
-    });
-    })
-    .filter((i: WebSearchItem) => i.title || i.url || i.snippet);
 };
 
 export const buildWebSourcesBlock = (sources: WebSearchItem[]): string => {

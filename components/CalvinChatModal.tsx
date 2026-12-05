@@ -67,13 +67,14 @@ const CalvinChatModal: React.FC<CalvinChatModalProps> = ({
     question: string,
     translatedQuery: string,
     chunks: { page_from: number; page_to: number; content: string }[],
-    webSourcesText: string
+    webSourcesText: string,
+    extraInstruction: string = ''
   ): Promise<string> => {
     switch (aiModel) {
       case 'chatgpt':
-        return getCalvinInterpretationFromChatGpt(question, translatedQuery, chunks, webSourcesText);
+        return getCalvinInterpretationFromChatGpt(question, translatedQuery, chunks, webSourcesText, extraInstruction);
       default:
-        return getCalvinInterpretationFromGemini(question, translatedQuery, chunks, webSourcesText);
+        return getCalvinInterpretationFromGemini(question, translatedQuery, chunks, webSourcesText, extraInstruction);
     }
   };
 
@@ -87,15 +88,35 @@ const CalvinChatModal: React.FC<CalvinChatModalProps> = ({
     setInput('');
 
     try {
-      const { translatedQuery, chunks } = await searchCalvinChunksWithTranslation(question, 5, aiModel);
+      const { translatedQuery, chunks } = await searchCalvinChunksWithTranslation(question, 5, aiModel, {
+        throwOnTranslationError: true,
+      });
+      if (!chunks.length) {
+        throw new Error('질문과 일치하는 기독교 강요 PDF 본문을 찾지 못했습니다. 핵심 교리 용어(예: 칭의, 성화, 예정, 섭리)를 포함해 다시 질문해 주세요.');
+      }
+
       const interpretationQuery = `${translatedQuery} Calvin Institutes commentary interpretation theology`;
       const webSources = await searchInterpretationWeb(interpretationQuery, 5);
       const webSourcesText = buildWebSourcesBlock(webSources);
-      const aiText = await askByModel(question, translatedQuery, chunks, webSourcesText);
-      const parsed = splitSections(aiText);
-      if (!chunks.length || !hasSupportedCalvinCitations(aiText, chunks)) {
+      let aiText = await askByModel(question, translatedQuery, chunks, webSourcesText);
+
+      if (!hasSupportedCalvinCitations(aiText, chunks)) {
+        const allowedPages = chunks
+          .map((c) => (c.page_from === c.page_to ? `p.${c.page_from}` : `p.${c.page_from}-${c.page_to}`))
+          .join(', ');
+        const retryInstruction = [
+          '직전 답변을 반드시 수정하여 다시 작성하세요.',
+          '"원본 내용:"과 "해석 내용:" 두 섹션을 유지하고, 모든 핵심 인용 및 신학적 설명에 반드시 [기독교강요 p.페이지번호] 형식의 인용 태그를 붙이세요.',
+          `허용된 PDF 페이지(${allowedPages})만 인용하세요. [Inst.x.x.x] 형식은 절대 사용하지 마세요.`,
+        ].join('\n');
+        aiText = await askByModel(question, translatedQuery, chunks, webSourcesText, retryInstruction);
+      }
+
+      if (!hasSupportedCalvinCitations(aiText, chunks)) {
         throw new Error('검색된 PDF 페이지와 답변 인용을 대조할 수 없습니다. 질문을 바꾸어 다시 시도해 주세요.');
       }
+
+      const parsed = splitSections(aiText);
 
       const fallbackOriginal = chunks
         .slice(0, 3)

@@ -3,7 +3,7 @@ export interface CitationSource { page_from: number; page_to: number }
 /** Accept only PDF page citations backed by the retrieved sources. */
 export const hasSupportedCalvinCitations = (text: string, sources: CitationSource[]): boolean => {
   if (/\[Inst\.\d+\.\d+\.\d+\]/i.test(text)) return false;
-  const tags = [...text.matchAll(/\[기독교강요\s*p\.\s*(\d+)(?:\s*[-–]\s*(\d+))?\]/g)];
+  const tags = [...text.matchAll(/\[기독교\s*강요\s*p\.\s*(\d+)(?:\s*[-–]\s*(\d+))?\]/g)];
   return tags.length > 0 && tags.every(tag => {
     const from = Number(tag[1]);
     const to = Number(tag[2] || tag[1]);
